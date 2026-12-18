@@ -1,0 +1,31 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+# Sauvegarde locale de la base (données personnelles)
+/_sauvegarde_bdd
+
+# Dossiers d'IDE / Kotlin
+/.idea
+/.kotlin
+/app/build
+
+# Ne jamais publier de secrets ni de binaires signés
+.env
+.env.*
+*.jks
+*.keystore
+*.apk
+*.aab
+google-services.json

@@ -1,0 +1,201 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "5e22b4762d6409519cac732583be8aac",
+    "entities": [
+      {
+        "tableName": "user",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `prenom` TEXT NOT NULL, `age` INTEGER NOT NULL, `poids_kg` REAL NOT NULL, `taille_cm` INTEGER NOT NULL, `sexe` TEXT NOT NULL, `niveau_activite` TEXT NOT NULL, `objectif` TEXT NOT NULL, `calories_cibles` INTEGER NOT NULL, `proteines_cibles` INTEGER NOT NULL, `glucides_cibles` INTEGER NOT NULL, `lipides_cibles` INTEGER NOT NULL, `onboarding_termine` INTEGER NOT NULL, `tuto_termine` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "prenom",
+            "columnName": "prenom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "age",
+            "columnName": "age",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "poidsKg",
+            "columnName": "poids_kg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tailleCm",
+            "columnName": "taille_cm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sexe",
+            "columnName": "sexe",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "niveauActivite",
+            "columnName": "niveau_activite",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "objectif",
+            "columnName": "objectif",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caloriesCibles",
+            "columnName": "calories_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proteinesCibles",
+            "columnName": "proteines_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glucidesCibles",
+            "columnName": "glucides_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lipidesCibles",
+            "columnName": "lipides_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onboardingTermine",
+            "columnName": "onboarding_termine",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tutoTermine",
+            "columnName": "tuto_termine",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "meals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `date_jour` TEXT NOT NULL, `moment_repas` TEXT NOT NULL, `nom` TEXT NOT NULL, `calories` INTEGER NOT NULL, `proteines` INTEGER NOT NULL, `lipides` INTEGER NOT NULL, `glucides` INTEGER NOT NULL, `photo_uri` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateJour",
+            "columnName": "date_jour",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "momentRepas",
+            "columnName": "moment_repas",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nom",
+            "columnName": "nom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calories",
+            "columnName": "calories",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proteines",
+            "columnName": "proteines",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lipides",
+            "columnName": "lipides",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glucides",
+            "columnName": "glucides",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoUri",
+            "columnName": "photo_uri",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_meals_date_jour",
+            "unique": false,
+            "columnNames": [
+              "date_jour"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meals_date_jour` ON `${TABLE_NAME}` (`date_jour`)"
+          },
+          {
+            "name": "index_meals_date_jour_moment_repas",
+            "unique": false,
+            "columnNames": [
+              "date_jour",
+              "moment_repas"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meals_date_jour_moment_repas` ON `${TABLE_NAME}` (`date_jour`, `moment_repas`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5e22b4762d6409519cac732583be8aac')"
+    ]
+  }
+}

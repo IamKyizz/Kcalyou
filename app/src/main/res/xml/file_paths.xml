@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Photos de repas conservées localement (filesDir/meal_photos) -->
+    <files-path
+        name="meal_photos"
+        path="meal_photos/" />
+    <!-- Enregistrements audio temporaires (cacheDir/audio) -->
+    <cache-path
+        name="audio_cache"
+        path="audio/" />
+</paths>

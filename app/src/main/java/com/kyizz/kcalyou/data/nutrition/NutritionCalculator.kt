@@ -1,0 +1,239 @@
+package com.kyizz.kcalyou.data.nutrition
+
+import com.kyizz.kcalyou.data.local.Intensite
+import com.kyizz.kcalyou.data.local.NiveauActivite
+import com.kyizz.kcalyou.data.local.Objectif
+import com.kyizz.kcalyou.data.local.Sexe
+import com.kyizz.kcalyou.data.local.SportType
+import com.kyizz.kcalyou.data.local.UserEntity
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Besoins nutritionnels quotidiens calculés.
+ */
+data class NutritionTargets(
+    /** Métabolisme de base (kcal). */
+    val bmr: Int,
+    /** Dépense énergétique totale (kcal) = BMR × multiplicateur d'activité. */
+    val tdee: Int,
+    val calories: Int,
+    val proteines: Int,
+    val glucides: Int,
+    val lipides: Int,
+    /** true si le BMR vient de la formule Katch-McArdle (masse grasse connue). */
+    val usesBodyComposition: Boolean = false
+)
+
+/**
+ * Calcul scientifique des besoins :
+ *  1. BMR
+ *       - Masse grasse connue → Katch-McArdle : 370 + 21,6 × masse maigre (kg), plus précis car
+ *         il tient compte de la composition corporelle.
+ *       - Sinon → Mifflin-St Jeor :
+ *           Homme : 10 × poids(kg) + 6,25 × taille(cm) − 5 × âge + 5
+ *           Femme : 10 × poids(kg) + 6,25 × taille(cm) − 5 × âge − 161
+ *  2. TDEE = BMR × multiplicateur d'activité (1,2 → 1,9)
+ *  3. Calories cibles = TDEE + ajustement objectif (−400 / 0 / +300), avec un plancher de sécurité
+ *  4. Macros : protéines selon l'activité (1,3 à 2,0 g/kg, plafond 1,5 g/kg pour un sédentaire
+ *     et 2 g/kg pour un très actif), lipides 0,9 g/kg, glucides = reste de l'énergie
+ *     (au moins 40 % des calories).
+ */
+object NutritionCalculator {
+
+    // Bornes de saisie acceptées (valeurs physiologiquement plausibles).
+    val AGE_RANGE = 14..100
+    val POIDS_RANGE = 30.0..300.0
+    val TAILLE_RANGE = 120..230
+    val MASSE_GRASSE_RANGE = 3.0..70.0
+    val EAU_RANGE = 30.0..80.0
+
+    private const val KCAL_PAR_G_PROTEINE = 4.0
+    private const val KCAL_PAR_G_GLUCIDE = 4.0
+    private const val KCAL_PAR_G_LIPIDE = 9.0
+
+    private const val LIPIDES_G_PAR_KG = 0.9
+
+    /** Part minimale de l'énergie réservée aux glucides (bas de la fourchette ANSES 40-55 %). */
+    private const val PART_MIN_GLUCIDES = 0.40
+
+    /** Planchers caloriques de sécurité sans suivi médical. */
+    private const val PLANCHER_HOMME = 1500
+    private const val PLANCHER_FEMME = 1200
+
+    fun bmr(poidsKg: Double, tailleCm: Int, age: Int, sexe: Sexe): Double {
+        val base = 10.0 * poidsKg + 6.25 * tailleCm - 5.0 * age
+        return when (sexe) {
+            Sexe.HOMME -> base + 5.0
+            Sexe.FEMME -> base - 161.0
+        }
+    }
+
+    /** Katch-McArdle : BMR à partir de la masse maigre. */
+    fun bmrKatchMcArdle(poidsKg: Double, masseGrassePct: Double): Double {
+        val masseMaigre = poidsKg * (1.0 - masseGrassePct / 100.0)
+        return 370.0 + 21.6 * masseMaigre
+    }
+
+    fun tdee(bmr: Double, activite: NiveauActivite): Double = bmr * activite.multiplicateur
+
+    /** Plafond de protéines (g/kg de poids de corps) selon le niveau d'activité. */
+    fun proteinesMaxGParKg(activite: NiveauActivite): Double = when (activite) {
+        NiveauActivite.SEDENTAIRE -> 1.5
+        NiveauActivite.LEGER -> 1.6
+        NiveauActivite.MODERE -> 1.75
+        NiveauActivite.ACTIF -> 1.9
+        NiveauActivite.TRES_ACTIF -> 2.0
+    }
+
+    /**
+     * Protéines (g/kg) : base selon l'activité, + un peu en perte de poids (préserver le muscle)
+     * ou en prise de masse, sans jamais dépasser le plafond de l'activité.
+     */
+    fun proteinesGParKg(activite: NiveauActivite, objectif: Objectif): Double {
+        val base = when (activite) {
+            NiveauActivite.SEDENTAIRE -> 1.3
+            NiveauActivite.LEGER -> 1.4
+            NiveauActivite.MODERE -> 1.55
+            NiveauActivite.ACTIF -> 1.7
+            NiveauActivite.TRES_ACTIF -> 1.8
+        }
+        val bonus = when (objectif) {
+            Objectif.PERTE -> 0.2
+            Objectif.MAINTIEN -> 0.0
+            Objectif.PRISE -> 0.1
+        }
+        return min(base + bonus, proteinesMaxGParKg(activite))
+    }
+
+    fun calculate(
+        poidsKg: Double,
+        tailleCm: Int,
+        age: Int,
+        sexe: Sexe,
+        activite: NiveauActivite,
+        objectif: Objectif,
+        masseGrassePct: Double? = null
+    ): NutritionTargets {
+        val fat = masseGrassePct?.takeIf { it in MASSE_GRASSE_RANGE }
+        val bmr = if (fat != null) bmrKatchMcArdle(poidsKg, fat) else bmr(poidsKg, tailleCm, age, sexe)
+        val tdee = tdee(bmr, activite)
+
+        // Calories cibles avec plancher, sans jamais imposer plus que la dépense réelle.
+        val plancher = if (sexe == Sexe.HOMME) PLANCHER_HOMME else PLANCHER_FEMME
+        val brut = tdee + objectif.ajustementKcal
+        val calories = max(brut, min(plancher.toDouble(), tdee)).roundToInt()
+
+        // Protéines : selon l'activité (plafond 1,5 g/kg sédentaire → 2 g/kg très actif).
+        // Masse grasse connue : calcul à la masse maigre (plus juste en cas de surpoids), même plafond.
+        val gParKg = proteinesGParKg(activite, objectif)
+        val plafond = poidsKg * proteinesMaxGParKg(activite)
+        var proteinesG = if (fat != null) {
+            min(poidsKg * (1.0 - fat / 100.0) * gParKg * 1.25, plafond)
+        } else {
+            poidsKg * gParKg
+        }
+        var lipidesG = poidsKg * LIPIDES_G_PAR_KG
+
+        // Si protéines + lipides ne laissent pas au moins 40 % de l'énergie aux glucides
+        // (forte corpulence ou cible basse), on réduit les deux proportionnellement.
+        val kcalProtLip = proteinesG * KCAL_PAR_G_PROTEINE + lipidesG * KCAL_PAR_G_LIPIDE
+        val kcalDisponible = calories * (1.0 - PART_MIN_GLUCIDES)
+        if (kcalProtLip > kcalDisponible) {
+            val facteur = kcalDisponible / kcalProtLip
+            proteinesG *= facteur
+            lipidesG *= facteur
+        }
+
+        val proteines = proteinesG.roundToInt()
+        val lipides = lipidesG.roundToInt()
+        val kcalGlucides = calories - proteines * KCAL_PAR_G_PROTEINE - lipides * KCAL_PAR_G_LIPIDE
+        val glucides = max(0.0, kcalGlucides / KCAL_PAR_G_GLUCIDE).roundToInt()
+
+        return NutritionTargets(
+            bmr = bmr.roundToInt(),
+            tdee = tdee.roundToInt(),
+            calories = calories,
+            proteines = proteines,
+            glucides = glucides,
+            lipides = lipides,
+            usesBodyComposition = fat != null
+        )
+    }
+
+    /**
+     * Construit le profil complet à partir des réponses du quiz, besoins calculés inclus.
+     * Le tutoriel reste à faire : tutoTermine = false.
+     */
+    fun buildUser(
+        prenom: String,
+        age: Int,
+        poidsKg: Double,
+        tailleCm: Int,
+        sexe: Sexe,
+        activite: NiveauActivite,
+        objectif: Objectif,
+        masseGrassePct: Double? = null,
+        masseMusculaireKg: Double? = null,
+        eauPct: Double? = null
+    ): UserEntity {
+        val t = calculate(poidsKg, tailleCm, age, sexe, activite, objectif, masseGrassePct)
+        return UserEntity(
+            prenom = prenom.trim(),
+            age = age,
+            poidsKg = poidsKg,
+            tailleCm = tailleCm,
+            sexe = sexe,
+            niveauActivite = activite,
+            objectif = objectif,
+            caloriesCibles = t.calories,
+            proteinesCibles = t.proteines,
+            glucidesCibles = t.glucides,
+            lipidesCibles = t.lipides,
+            onboardingTermine = true,
+            tutoTermine = false,
+            masseGrassePct = masseGrassePct,
+            masseMusculaireKg = masseMusculaireKg,
+            eauPct = eauPct
+        )
+    }
+
+    /** Cibles calculées pour un profil existant. */
+    fun targetsFor(user: UserEntity): NutritionTargets = calculate(
+        user.poidsKg, user.tailleCm, user.age, user.sexe, user.niveauActivite, user.objectif, user.masseGrassePct
+    )
+
+    /**
+     * Recalcule les cibles d'un profil (ex. après une nouvelle pesée), sauf si l'utilisateur
+     * a choisi des cibles personnalisées.
+     */
+    fun recompute(user: UserEntity): UserEntity {
+        if (user.ciblesPersonnalisees) return user
+        val t = targetsFor(user)
+        return user.copy(
+            caloriesCibles = t.calories,
+            proteinesCibles = t.proteines,
+            glucidesCibles = t.glucides,
+            lipidesCibles = t.lipides
+        )
+    }
+
+    /** Estimation hors-ligne des calories d'une activité : MET × poids × durée. */
+    fun estimateActivityKcal(sport: SportType, intensite: Intensite, dureeMin: Int, poidsKg: Double): Int =
+        (sport.met(intensite) * poidsKg * dureeMin / 60.0).roundToInt()
+
+    /** Indice de masse corporelle. */
+    fun imc(poidsKg: Double, tailleCm: Int): Double {
+        val m = tailleCm / 100.0
+        return if (m > 0) poidsKg / (m * m) else 0.0
+    }
+
+    fun imcCategorie(imc: Double): String = when {
+        imc <= 0.0 -> "—"
+        imc < 18.5 -> "Insuffisance pondérale"
+        imc < 25.0 -> "Corpulence normale"
+        imc < 30.0 -> "Surpoids"
+        else -> "Obésité"
+    }
+}

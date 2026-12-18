@@ -1,0 +1,452 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "931e62890d290f4ea70bc958f38bb078",
+    "entities": [
+      {
+        "tableName": "user",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `prenom` TEXT NOT NULL, `age` INTEGER NOT NULL, `poids_kg` REAL NOT NULL, `taille_cm` INTEGER NOT NULL, `sexe` TEXT NOT NULL, `niveau_activite` TEXT NOT NULL, `objectif` TEXT NOT NULL, `calories_cibles` INTEGER NOT NULL, `proteines_cibles` INTEGER NOT NULL, `glucides_cibles` INTEGER NOT NULL, `lipides_cibles` INTEGER NOT NULL, `onboarding_termine` INTEGER NOT NULL, `tuto_termine` INTEGER NOT NULL, `masse_grasse_pct` REAL, `masse_musculaire_kg` REAL, `eau_pct` REAL, `cibles_personnalisees` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "prenom",
+            "columnName": "prenom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "age",
+            "columnName": "age",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "poidsKg",
+            "columnName": "poids_kg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tailleCm",
+            "columnName": "taille_cm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sexe",
+            "columnName": "sexe",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "niveauActivite",
+            "columnName": "niveau_activite",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "objectif",
+            "columnName": "objectif",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caloriesCibles",
+            "columnName": "calories_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proteinesCibles",
+            "columnName": "proteines_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glucidesCibles",
+            "columnName": "glucides_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lipidesCibles",
+            "columnName": "lipides_cibles",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onboardingTermine",
+            "columnName": "onboarding_termine",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tutoTermine",
+            "columnName": "tuto_termine",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "masseGrassePct",
+            "columnName": "masse_grasse_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "masseMusculaireKg",
+            "columnName": "masse_musculaire_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "eauPct",
+            "columnName": "eau_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "ciblesPersonnalisees",
+            "columnName": "cibles_personnalisees",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "meals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `date_jour` TEXT NOT NULL, `moment_repas` TEXT NOT NULL, `nom` TEXT NOT NULL, `calories` INTEGER NOT NULL, `proteines` INTEGER NOT NULL, `lipides` INTEGER NOT NULL, `glucides` INTEGER NOT NULL, `photo_uri` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateJour",
+            "columnName": "date_jour",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "momentRepas",
+            "columnName": "moment_repas",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nom",
+            "columnName": "nom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calories",
+            "columnName": "calories",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proteines",
+            "columnName": "proteines",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lipides",
+            "columnName": "lipides",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glucides",
+            "columnName": "glucides",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoUri",
+            "columnName": "photo_uri",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_meals_date_jour",
+            "unique": false,
+            "columnNames": [
+              "date_jour"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meals_date_jour` ON `${TABLE_NAME}` (`date_jour`)"
+          },
+          {
+            "name": "index_meals_date_jour_moment_repas",
+            "unique": false,
+            "columnNames": [
+              "date_jour",
+              "moment_repas"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meals_date_jour_moment_repas` ON `${TABLE_NAME}` (`date_jour`, `moment_repas`)"
+          }
+        ]
+      },
+      {
+        "tableName": "body_measurements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `date_jour` TEXT NOT NULL, `poids_kg` REAL NOT NULL, `taille_cm` INTEGER NOT NULL, `masse_grasse_pct` REAL, `masse_musculaire_kg` REAL, `eau_pct` REAL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateJour",
+            "columnName": "date_jour",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "poidsKg",
+            "columnName": "poids_kg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tailleCm",
+            "columnName": "taille_cm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "masseGrassePct",
+            "columnName": "masse_grasse_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "masseMusculaireKg",
+            "columnName": "masse_musculaire_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "eauPct",
+            "columnName": "eau_pct",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "activities",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `date_jour` TEXT NOT NULL, `nom` TEXT NOT NULL, `sport` TEXT NOT NULL, `duree_min` INTEGER NOT NULL, `intensite` TEXT NOT NULL, `calories` INTEGER NOT NULL, `calories_estimees` INTEGER NOT NULL, `source` TEXT NOT NULL, `description` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateJour",
+            "columnName": "date_jour",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nom",
+            "columnName": "nom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sport",
+            "columnName": "sport",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dureeMin",
+            "columnName": "duree_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intensite",
+            "columnName": "intensite",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calories",
+            "columnName": "calories",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caloriesEstimees",
+            "columnName": "calories_estimees",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_activities_date_jour",
+            "unique": false,
+            "columnNames": [
+              "date_jour"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activities_date_jour` ON `${TABLE_NAME}` (`date_jour`)"
+          }
+        ]
+      },
+      {
+        "tableName": "reminders",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`meal_type` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `hour` INTEGER NOT NULL, `minute` INTEGER NOT NULL, PRIMARY KEY(`meal_type`))",
+        "fields": [
+          {
+            "fieldPath": "mealType",
+            "columnName": "meal_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hour",
+            "columnName": "hour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minute",
+            "columnName": "minute",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "meal_type"
+          ]
+        }
+      },
+      {
+        "tableName": "settings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `theme_mode` TEXT NOT NULL, `couleurs_dynamiques` INTEGER NOT NULL, `bonus_activite` INTEGER NOT NULL, `part_bonus_pct` INTEGER NOT NULL, `rappels_intelligents` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "themeMode",
+            "columnName": "theme_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "couleursDynamiques",
+            "columnName": "couleurs_dynamiques",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bonusActivite",
+            "columnName": "bonus_activite",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partBonusPct",
+            "columnName": "part_bonus_pct",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rappelsIntelligents",
+            "columnName": "rappels_intelligents",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '931e62890d290f4ea70bc958f38bb078')"
+    ]
+  }
+}

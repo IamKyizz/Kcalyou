@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fond beige en dégradé vertical, identique au visuel de l'icône -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#FFF0E1C3"
+        android:endColor="#FFDFC4A1"
+        android:type="linear" />
+</shape>
