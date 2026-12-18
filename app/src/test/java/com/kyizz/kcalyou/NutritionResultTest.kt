@@ -5,7 +5,7 @@ import com.kyizz.kcalyou.data.ai.NutritionResult
 import com.kyizz.kcalyou.util.Greeting
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalTime
+import kotlinx.datetime.LocalTime
 
 class NutritionResultTest {
 
@@ -51,11 +51,11 @@ class NutritionResultTest {
 
     @Test
     fun salutations_selon_heure() {
-        assertEquals("Bonjour Hugo", Greeting.title("Hugo", LocalTime.of(8, 0)))
-        assertEquals("Bon appétit Hugo", Greeting.title("Hugo", LocalTime.of(12, 30)))
-        assertEquals("L'heure du goûter, Hugo", Greeting.title("Hugo", LocalTime.of(16, 15)))
-        assertEquals("Bon appétit Hugo", Greeting.title("Hugo", LocalTime.of(20, 0)))
-        assertEquals("Bien mangé, Hugo ?", Greeting.title("Hugo", LocalTime.of(22, 0)))
-        assertEquals("Bonne nuit Hugo", Greeting.title("Hugo", LocalTime.of(2, 0)))
+        assertEquals("Bonjour Hugo", Greeting.title("Hugo", LocalTime(8, 0)))
+        assertEquals("Bon appétit Hugo", Greeting.title("Hugo", LocalTime(12, 30)))
+        assertEquals("L'heure du goûter, Hugo", Greeting.title("Hugo", LocalTime(16, 15)))
+        assertEquals("Bon appétit Hugo", Greeting.title("Hugo", LocalTime(20, 0)))
+        assertEquals("Bien mangé, Hugo ?", Greeting.title("Hugo", LocalTime(22, 0)))
+        assertEquals("Bonne nuit Hugo", Greeting.title("Hugo", LocalTime(2, 0)))
     }
 }

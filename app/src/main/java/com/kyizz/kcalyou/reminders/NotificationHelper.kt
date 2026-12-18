@@ -1,16 +1,12 @@
 package com.kyizz.kcalyou.reminders
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.kyizz.kcalyou.MainActivity
 import com.kyizz.kcalyou.R
 import com.kyizz.kcalyou.data.local.MealType
@@ -34,12 +30,7 @@ object NotificationHelper {
         manager.createNotificationChannel(channel)
     }
 
-    fun canNotify(context: Context): Boolean {
-        val permissionOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        return permissionOk && NotificationManagerCompat.from(context).areNotificationsEnabled()
-    }
+    fun canNotify(context: Context): Boolean = com.kyizz.kcalyou.platform.canNotify(context)
 
     private fun message(type: MealType): Pair<String, String> = when (type) {
         MealType.PETIT_DEJ -> "${type.emoji} C'est l'heure du petit-déjeuner" to "Bien démarrer la journée : pense à noter ce que tu manges."

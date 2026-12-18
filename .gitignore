@@ -29,3 +29,10 @@ local.properties
 *.apk
 *.aab
 google-services.json
+
+# iOS (Xcode généré par XcodeGen, builds)
+/iosApp/KcalYou.xcodeproj
+/iosApp/build
+/shared/build
+xcuserdata/
+*.ipa

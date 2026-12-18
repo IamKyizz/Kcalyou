@@ -1,0 +1,51 @@
+# Projet Xcode de l'app iOS, généré par XcodeGen (brew install xcodegen ; xcodegen generate).
+# Le code de l'app est dans le module Kotlin partagé (../shared), compilé en framework "Shared".
+name: KcalYou
+options:
+  bundleIdPrefix: com.kyizz
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "2.4.1"
+    CURRENT_PROJECT_VERSION: "7"
+targets:
+  KcalYou:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Kcalyou
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        CADisableMinimumFrameDurationOnPhone: true
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "Kcalyou utilise l'appareil photo pour analyser tes repas."
+        NSMicrophoneUsageDescription: "Kcalyou utilise le micro pour que tu décrives ton repas à voix haute."
+        NSPhotoLibraryUsageDescription: "Kcalyou lit la photo de repas que tu choisis pour l'analyser."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kyizz.kcalyou
+        PRODUCT_NAME: KcalYou
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared"]
+    preBuildScripts:
+      - name: Compile Kotlin (Shared.framework)
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
+            echo "Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \"YES\""
+            exit 0
+          fi
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

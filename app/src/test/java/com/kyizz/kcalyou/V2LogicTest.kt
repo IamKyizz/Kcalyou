@@ -10,33 +10,33 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
+import com.kyizz.kcalyou.util.epochToLocalDateTime
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 class V2LogicTest {
 
-    private fun at(millis: Long): LocalDateTime = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    private fun at(millis: Long): LocalDateTime = epochToLocalDateTime(millis)
 
     @Test
     fun rappel_tous_les_jours_le_lendemain_si_heure_passee() {
-        val now = LocalDateTime.of(2026, 11, 20, 13, 0) // vendredi
+        val now = LocalDateTime(2026, 11, 20, 13, 0) // vendredi
         val next = at(ReminderScheduler.nextTriggerMillis(12, 30, ReminderEntity.ALL_DAYS, now)!!)
-        assertEquals(LocalDateTime.of(2026, 11, 21, 12, 30), next)
+        assertEquals(LocalDateTime(2026, 11, 21, 12, 30), next)
     }
 
     @Test
     fun rappel_en_semaine_saute_le_weekend() {
-        val now = LocalDateTime.of(2026, 11, 20, 13, 0) // vendredi après l'heure
+        val now = LocalDateTime(2026, 11, 20, 13, 0) // vendredi après l'heure
         val next = at(ReminderScheduler.nextTriggerMillis(12, 30, ReminderEntity.WEEKDAYS, now)!!)
-        assertEquals(DayOfWeek.MONDAY, next.dayOfWeek)
-        assertEquals(LocalDateTime.of(2026, 11, 23, 12, 30), next)
+        assertEquals(DayOfWeek.MONDAY, next.date.dayOfWeek)
+        assertEquals(LocalDateTime(2026, 11, 23, 12, 30), next)
     }
 
     @Test
     fun rappel_sans_jour_aucune_alarme() {
-        assertNull(ReminderScheduler.nextTriggerMillis(8, 0, 0, LocalDateTime.of(2026, 11, 20, 7, 0)))
+        assertNull(ReminderScheduler.nextTriggerMillis(8, 0, 0, LocalDateTime(2026, 11, 20, 7, 0)))
     }
 
     @Test
@@ -53,24 +53,24 @@ class V2LogicTest {
     fun rappel_heure_differente_selon_le_jour() {
         val base = ReminderEntity(MealType.DEJEUNER, true, 12, 30)
         val r = base
-            .withTimes(DayOfWeek.entries.take(5), java.time.LocalTime.of(12, 30))
-            .withTime(DayOfWeek.SATURDAY, java.time.LocalTime.of(13, 30))
+            .withTimes(DayOfWeek.entries.take(5), LocalTime(12, 30))
+            .withTime(DayOfWeek.SATURDAY, LocalTime(13, 30))
             .withTime(DayOfWeek.SUNDAY, null)
-        assertEquals(java.time.LocalTime.of(12, 30), r.timeOn(DayOfWeek.MONDAY))
-        assertEquals(java.time.LocalTime.of(13, 30), r.timeOn(DayOfWeek.SATURDAY))
+        assertEquals(LocalTime(12, 30), r.timeOn(DayOfWeek.MONDAY))
+        assertEquals(LocalTime(13, 30), r.timeOn(DayOfWeek.SATURDAY))
         assertNull(r.timeOn(DayOfWeek.SUNDAY))
         assertEquals(0b0111111, r.days)
 
         // Vendredi 14:00 → prochain rappel samedi 13:30 ; samedi 14:00 → lundi 12:30 (dimanche off)
-        assertEquals(LocalDateTime.of(2026, 11, 21, 13, 30), at(ReminderScheduler.nextTriggerMillis(r, LocalDateTime.of(2026, 11, 20, 14, 0))!!))
-        assertEquals(LocalDateTime.of(2026, 11, 23, 12, 30), at(ReminderScheduler.nextTriggerMillis(r, LocalDateTime.of(2026, 11, 21, 14, 0))!!))
+        assertEquals(LocalDateTime(2026, 11, 21, 13, 30), at(ReminderScheduler.nextTriggerMillis(r, LocalDateTime(2026, 11, 20, 14, 0))!!))
+        assertEquals(LocalDateTime(2026, 11, 23, 12, 30), at(ReminderScheduler.nextTriggerMillis(r, LocalDateTime(2026, 11, 21, 14, 0))!!))
     }
 
     @Test
     fun rappel_ancien_format_reste_compatible() {
         val legacy = ReminderEntity(MealType.DINER, true, 19, 30, ReminderEntity.WEEKEND)
         assertNull(legacy.timeOn(DayOfWeek.MONDAY))
-        assertEquals(java.time.LocalTime.of(19, 30), legacy.timeOn(DayOfWeek.SUNDAY))
+        assertEquals(LocalTime(19, 30), legacy.timeOn(DayOfWeek.SUNDAY))
     }
 
     @Test

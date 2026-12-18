@@ -4,20 +4,20 @@ import com.kyizz.kcalyou.ui.mascot.PierrotSeason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class PierrotSeasonTest {
 
     @Test
     fun dimanche_de_paques() {
-        assertEquals(LocalDate.of(2026, 4, 5), PierrotSeason.easterSunday(2026))
-        assertEquals(LocalDate.of(2027, 3, 28), PierrotSeason.easterSunday(2027))
-        assertEquals(LocalDate.of(2025, 4, 20), PierrotSeason.easterSunday(2025))
+        assertEquals(LocalDate(2026, 4, 5), PierrotSeason.easterSunday(2026))
+        assertEquals(LocalDate(2027, 3, 28), PierrotSeason.easterSunday(2027))
+        assertEquals(LocalDate(2025, 4, 20), PierrotSeason.easterSunday(2025))
     }
 
     @Test
     fun tenue_selon_la_date() {
-        fun s(y: Int, m: Int, d: Int) = PierrotSeason.forDate(LocalDate.of(y, m, d))
+        fun s(y: Int, m: Int, d: Int) = PierrotSeason.forDate(LocalDate(y, m, d))
         assertEquals(PierrotSeason.NOEL, s(2026, 12, 2))
         assertEquals(PierrotSeason.NOEL, s(2026, 12, 31))
         assertEquals(PierrotSeason.NOUVEL_AN, s(2027, 1, 1))

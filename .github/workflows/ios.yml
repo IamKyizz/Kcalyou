@@ -1,0 +1,146 @@
+# Build de l'app iOS sur un Mac de GitHub (gratuit pour un dépôt public) :
+#  - app pour le simulateur + captures d'écran (vérification sans iPhone),
+#  - KcalYou.ipa non signée, à installer avec Sideloadly / AltStore et un Apple ID.
+name: iOS
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "shared/**"
+      - "iosApp/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Outils
+        run: |
+          chmod +x gradlew
+          xcodebuild -version
+          brew install xcodegen
+          cd iosApp && xcodegen generate
+
+      - name: Version (gradle.properties)
+        run: |
+          echo "VERSION_NAME=$(grep '^kcalyou.versionName=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$(grep '^kcalyou.versionCode=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+
+      - name: Build simulateur
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/KcalYou.xcodeproj -scheme KcalYou -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$VERSION_CODE" \
+            build 2>&1 | tee build-sim.log | grep -E "^e: |error:|\*\* BUILD" || true
+          grep -q "BUILD SUCCEEDED" build-sim.log
+
+      - name: Erreurs de compilation (annotations)
+        if: failure()
+        run: |
+          grep -E "^e: |error:" build-sim.log | sed 's|file://[^ ]*/shared/|shared/|' | sort -u | head -45 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+
+      - name: Captures du simulateur
+        run: |
+          set -x
+          RUNTIME=$(xcrun simctl list runtimes ios -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable']]; print(r[-1]['identifier'])")
+          TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone' in x['name'] and 'Pro' not in x['name'] and 'Plus' not in x['name'] and 'SE' not in x['name']]; print(d[-1])")
+          UDID=$(xcrun simctl create KcalYouTest "$TYPE" "$RUNTIME")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=build/sim/Build/Products/Debug-iphonesimulator/KcalYou.app
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          # 1) Premier lancement : quiz d'accueil
+          xcrun simctl launch "$UDID" com.kyizz.kcalyou
+          sleep 20
+          xcrun simctl io "$UDID" screenshot shots/01-accueil.png
+          xcrun simctl terminate "$UDID" com.kyizz.kcalyou || true
+          # 2) Avec un profil de démo : tableau de bord
+          xcrun simctl uninstall "$UDID" com.kyizz.kcalyou
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.kyizz.kcalyou --demo-data
+          sleep 25
+          xcrun simctl io "$UDID" screenshot shots/02-tableau-de-bord.png
+          # Mode sombre
+          xcrun simctl ui "$UDID" appearance dark
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shots/03-sombre.png
+          # L'app tourne-t-elle encore (pas de plantage) ?
+          xcrun simctl spawn "$UDID" launchctl list | grep -i kcalyou || echo "::warning::L'app ne tourne plus (plantage ?)"
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "KcalYou"' --style compact > shots/app.log || true
+          ls -la ~/Library/Logs/DiagnosticReports/ | grep -i kcal && cp ~/Library/Logs/DiagnosticReports/*KcalYou* shots/ || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-simulateur
+          path: |
+            shots/
+            build-sim.log
+          if-no-files-found: ignore
+
+      - name: Build iPhone (.ipa non signée)
+        env:
+          # Clé Gemini (secret du dépôt, facultatif) : sans elle, l'analyse IA affiche une erreur.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/KcalYou.xcodeproj -scheme KcalYou -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$VERSION_CODE" \
+            build 2>&1 | tee build-device.log | grep -E "^e: |error:|\*\* BUILD" || true
+          grep -q "BUILD SUCCEEDED" build-device.log
+          mkdir -p ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/KcalYou.app ipa/Payload/
+          (cd ipa && zip -qry "../KcalYou-$VERSION_NAME.ipa" Payload)
+
+      - name: Protéger l'.ipa par mot de passe (si une clé Gemini y est intégrée)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IPA_PASSWORD: ${{ secrets.IPA_PASSWORD }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            if [ -z "$IPA_PASSWORD" ]; then
+              echo "::error::Clé Gemini intégrée mais pas de secret IPA_PASSWORD : l'.ipa ne sera pas publiée (elle exposerait la clé)."
+              rm -f KcalYou-*.ipa
+              exit 1
+            fi
+            brew install sevenzip
+            7zz a -tzip -p"$IPA_PASSWORD" -mem=AES256 "KcalYou-$VERSION_NAME-ipa.zip" KcalYou-*.ipa
+            rm -f KcalYou-*.ipa
+          else
+            zip -q "KcalYou-$VERSION_NAME-ipa.zip" KcalYou-*.ipa
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KcalYou-ipa
+          path: KcalYou-*-ipa.zip
+          if-no-files-found: error

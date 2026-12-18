@@ -6,9 +6,17 @@ import android.content.Context
 import android.content.Intent
 import com.kyizz.kcalyou.data.local.MealType
 import com.kyizz.kcalyou.data.local.ReminderEntity
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.ZoneId
+import com.kyizz.kcalyou.platform.MealReminders
+import com.kyizz.kcalyou.util.atTime
+import com.kyizz.kcalyou.util.isAfter
+import com.kyizz.kcalyou.util.now
+import com.kyizz.kcalyou.util.number
+import com.kyizz.kcalyou.util.plusDays
+import com.kyizz.kcalyou.util.plusSeconds
+import com.kyizz.kcalyou.util.toEpochMillis
+import com.kyizz.kcalyou.util.toLocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 /**
  * Planifie les rappels quotidiens de repas avec AlarmManager.
@@ -55,12 +63,12 @@ object ReminderScheduler {
 
     /** Prochaine occurrence du rappel, en tenant compte de l'heure propre à chaque jour. Null si aucun jour. */
     fun nextTriggerMillis(reminder: ReminderEntity, now: LocalDateTime = LocalDateTime.now()): Long? {
-        for (offset in 0L..7L) {
+        for (offset in 0..7) {
             val date = now.toLocalDate().plusDays(offset)
             val time = reminder.timeOn(date.dayOfWeek) ?: continue
             val candidate = date.atTime(time)
             if (candidate.isAfter(now.plusSeconds(30))) {
-                return candidate.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                return candidate.toEpochMillis()
             }
         }
         return null
@@ -77,11 +85,11 @@ object ReminderScheduler {
         now: LocalDateTime = LocalDateTime.now()
     ): Long? {
         if (days and ReminderEntity.ALL_DAYS == 0) return null
-        for (offset in 0L..7L) {
-            val candidate = now.toLocalDate().plusDays(offset).atTime(LocalTime.of(hour, minute))
-            val dayActive = days and (1 shl (candidate.dayOfWeek.value - 1)) != 0
+        for (offset in 0..7) {
+            val candidate = now.toLocalDate().plusDays(offset).atTime(LocalTime(hour, minute))
+            val dayActive = days and (1 shl (candidate.date.dayOfWeek.number - 1)) != 0
             if (dayActive && candidate.isAfter(now.plusSeconds(30))) {
-                return candidate.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                return candidate.toEpochMillis()
             }
         }
         return null
@@ -100,4 +108,15 @@ object ReminderScheduler {
     }
 
     private const val REQUEST_CODE_BASE = 4200
+}
+
+/** Rappels Android fournis au code partagé : AlarmManager + notifications. */
+class AndroidMealReminders(context: Context) : MealReminders {
+    private val app = context.applicationContext
+
+    override suspend fun canNotify(): Boolean = NotificationHelper.canNotify(app)
+    override fun showTest(type: MealType) = NotificationHelper.showMealReminder(app, type)
+    override fun schedule(reminder: ReminderEntity) = ReminderScheduler.schedule(app, reminder)
+    override fun cancel(type: MealType) = ReminderScheduler.cancel(app, type)
+    override fun cancelAll() = ReminderScheduler.cancelAll(app)
 }

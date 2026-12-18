@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Kcalyou"
 include(":app")
+include(":shared")
  

@@ -3,14 +3,15 @@ package com.kyizz.kcalyou.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.kyizz.kcalyou.data.local.AppDatabase
+import com.kyizz.kcalyou.data.local.KcalDatabase
 import com.kyizz.kcalyou.data.local.MealType
 import com.kyizz.kcalyou.util.DateUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import com.kyizz.kcalyou.util.now
+import kotlinx.datetime.LocalDate
 
 /**
  * Déclenché à l'heure d'un rappel : affiche la notification (sauf si le repas est déjà noté et
@@ -27,7 +28,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val dao = AppDatabase.getInstance(appContext).appDao()
+                val dao = KcalDatabase.get(appContext).appDao()
                 val reminder = dao.getReminders().firstOrNull { it.mealType == type }
                 if (reminder != null && reminder.enabled) {
                     val settings = dao.getSettings()
@@ -57,7 +58,7 @@ class RescheduleReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val dao = AppDatabase.getInstance(appContext).appDao()
+                val dao = KcalDatabase.get(appContext).appDao()
                 if (dao.getUser() != null) {
                     ReminderScheduler.applyAll(appContext, dao.getReminders())
                 }

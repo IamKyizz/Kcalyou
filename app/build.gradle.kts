@@ -1,32 +1,9 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.kapt)
-}
-
-// ---------------------------------------------------------------------------
-// Lecture de la clé API Gemini depuis local.properties (jamais commitée).
-// Ligne attendue dans local.properties :  GEMINI_API_KEY=AIza...
-// ---------------------------------------------------------------------------
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) {
-        file.inputStream().use { load(it) }
-    }
-}
-val geminiApiKey: String = localProperties.getProperty("GEMINI_API_KEY")
-    ?: System.getenv("GEMINI_API_KEY")
-    ?: ""
-
-if (geminiApiKey.isBlank()) {
-    logger.warn(
-        "⚠️ GEMINI_API_KEY absente de local.properties : l'analyse IA des repas " +
-            "affichera une erreur explicite tant que la clé n'est pas renseignée."
-    )
 }
 
 android {
@@ -37,17 +14,14 @@ android {
         applicationId = "com.kyizz.kcalyou"
         minSdk = 26
         targetSdk = 36
-        // À chaque mise à jour : incrémenter ces deux valeurs + ajouter la note dans WhatsNewScreen.kt
-        // (une seule petite fonctionnalité → X.Y.Z, sans note de version)
-        versionCode = 7
-        versionName = "2.4.1"
+        // Version commune Android / iOS : voir kcalyou.versionName / versionCode dans gradle.properties
+        versionCode = providers.gradleProperty("kcalyou.versionCode").get().toInt()
+        versionName = providers.gradleProperty("kcalyou.versionName").get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
-
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
     }
 
     buildTypes {
@@ -68,7 +42,6 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
     testOptions {
@@ -92,16 +65,10 @@ kotlin {
     }
 }
 
-kapt {
-    correctErrorTypes = true
-    arguments {
-        arg("room.schemaLocation", "$projectDir/schemas")
-        arg("room.incremental", "true")
-        arg("room.generateKotlin", "false")
-    }
-}
-
 dependencies {
+    // Tout le code de l'app (données, IA, écrans) : partagé avec iOS
+    implementation(project(":shared"))
+
     // AndroidX
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -110,9 +77,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-
-    // Navigation
-    implementation(libs.androidx.navigation.compose)
 
     // Compose + Material 3 (Material You / couleurs dynamiques)
     implementation(platform(libs.androidx.compose.bom))
@@ -123,24 +87,11 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.animation)
 
-    // Room (kapt, pas de KSP)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    kapt(libs.androidx.room.compiler)
-
-    // Réseau : API REST officielle Gemini (generativelanguage.googleapis.com)
-    implementation(libs.okhttp)
-
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
-    // Affichage des photos de repas
-    implementation(libs.coil.compose)
-
     // Tests
     testImplementation(libs.junit)
-    // org.json réel pour les tests JVM (android.jar ne fournit que des stubs)
-    testImplementation(libs.org.json)
     // Rendu des composables sur la JVM (aperçus de la mascotte et des anneaux)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.androidx.compose.bom))

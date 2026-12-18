@@ -152,9 +152,9 @@ class MascotRenderTest {
                         PierrotMascot(mood = PierrotMood.RYTHME, size = 110.dp)
                     }
                     val reminder = com.kyizz.kcalyou.data.local.ReminderEntity(com.kyizz.kcalyou.data.local.MealType.DEJEUNER, true, 12, 30)
-                        .withTimes(java.time.DayOfWeek.entries.take(5), java.time.LocalTime.of(12, 30))
-                        .withTime(java.time.DayOfWeek.SATURDAY, java.time.LocalTime.of(13, 30))
-                        .withTime(java.time.DayOfWeek.SUNDAY, null)
+                        .withTimes(com.kyizz.kcalyou.util.WEEK_DAYS.take(5), kotlinx.datetime.LocalTime(12, 30))
+                        .withTime(kotlinx.datetime.DayOfWeek.SATURDAY, kotlinx.datetime.LocalTime(13, 30))
+                        .withTime(kotlinx.datetime.DayOfWeek.SUNDAY, null)
                     androidx.compose.material3.Surface(
                         color = Color(0xFF1C1C20),
                         contentColor = Color.White,
