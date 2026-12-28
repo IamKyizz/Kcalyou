@@ -1,0 +1,104 @@
+name: APK
+
+# - Publier une release GitHub : compile, signe et attache l'APK à cette release.
+# - Lancement manuel (onglet Actions) : même APK, à télécharger pour l'essayer avant de publier.
+#
+# Secret obligatoire : KEYSTORE_BASE64, le keystore de signature encodé en base64.
+# Facultatifs, pour un keystore dédié : KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+# (par défaut, ceux du debug.keystore d'Android Studio).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # attacher l'APK à la release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Vérifier la version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/^val appVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          if [ -z "$version" ]; then
+            echo "::error::appVersion introuvable dans app/build.gradle.kts"
+            exit 1
+          fi
+          if [ "$EVENT" = "release" ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::Le tag $TAG ne correspond pas à la version $version de app/build.gradle.kts"
+            exit 1
+          fi
+          echo "APK=app/build/outputs/apk/release/Kcalyou-$version-release.apk" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      # Avant la signature : le code testé n'a pas accès au keystore.
+      - name: Tests
+        run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: Préparer la signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'android' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'androiddebugkey' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 manquant (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/kcalyou.keystore"
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/kcalyou.keystore"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } > local.properties
+
+      - name: Compiler l'APK signé
+        run: ./gradlew assembleRelease --console=plain
+
+      - name: Effacer le keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kcalyou.keystore" local.properties
+
+      - name: Contrôler la signature
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$APK" | tee certificat.txt
+          {
+            echo "### $(basename "$APK")"
+            echo "Empreinte de signature (doit rester la même d'une version à l'autre) :"
+            echo '```'
+            grep 'SHA-256' certificat.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kcalyou-apk
+          path: ${{ env.APK }}
+          if-no-files-found: error
+
+      - name: Attacher l'APK à la release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "$APK" --clobber

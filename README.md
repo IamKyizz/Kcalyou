@@ -44,7 +44,11 @@ Pour ne pas la retaper pendant le développement, ajouter cette ligne dans `loca
 GEMINI_API_KEY=ta_cle_ici
 ```
 
-### Générer l'APK à publier
+### Publier une version
+
+Augmenter `versionCode` et `appVersion` dans `app/build.gradle.kts`, puis publier une release GitHub avec le tag `v<version>` : le workflow [APK](.github/workflows/release.yml) compile l'APK, le signe et l'attache à la release. Il a besoin du secret `KEYSTORE_BASE64` (le keystore encodé en base64). Lancé à la main depuis l'onglet Actions, il produit le même APK sans rien publier.
+
+Pour le générer sur sa machine :
 
 ```bash
 ./gradlew assembleRelease
