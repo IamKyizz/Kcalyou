@@ -26,24 +26,35 @@ Tu décris ton repas (texte, photo ou voix), l'IA estime les calories et les mac
 - API Google Gemini pour l'analyse nutritionnelle
 - minSdk 26 (Android 8.0), targetSdk 36
 
+## Installer l'application
+
+1. Télécharger le fichier `.apk` de la [dernière version](https://github.com/IamKyizz/Kcalyou/releases/latest) sur le téléphone (Android 8.0 minimum).
+2. L'ouvrir et autoriser l'installation depuis cette source si Android le demande.
+3. Répondre au quiz, puis suivre le tutoriel intégré pour ajouter sa propre clé API Gemini, à créer sur [Google AI Studio](https://aistudio.google.com/apikey) (18 ans minimum, d'après les conditions de Google).
+
+La clé est gardée sur le téléphone et survit aux mises à jour. Elle se remplace dans Réglages > Clé API Gemini.
+
 ## Compiler le projet
 
-1. Cloner le dépôt et l'ouvrir dans Android Studio.
-2. Créer une clé API Gemini gratuite sur [Google AI Studio](https://aistudio.google.com/apikey).
-3. Ajouter cette ligne dans `local.properties` à la racine du projet (ce fichier n'est jamais commité) :
+Cloner le dépôt, l'ouvrir dans Android Studio et lancer l'application : la clé se saisit dans l'app.
 
-   ```properties
-   GEMINI_API_KEY=ta_cle_ici
-   ```
+Pour ne pas la retaper pendant le développement, ajouter cette ligne dans `local.properties` (jamais commité). Elle ne sert qu'aux builds debug, un APK release n'en contient jamais :
 
-   La variable d'environnement `GEMINI_API_KEY` fonctionne aussi.
-4. Lancer l'application sur un appareil ou un émulateur.
+```properties
+GEMINI_API_KEY=ta_cle_ici
+```
 
-Sans clé, l'application fonctionne mais l'analyse IA des repas affiche un message d'erreur explicite.
+### Générer l'APK à publier
+
+```bash
+./gradlew assembleRelease
+```
+
+L'APK signé se trouve dans `app/build/outputs/apk/release/`. Il est signé avec le keystore de debug de la machine, ou avec un keystore dédié si `local.properties` contient `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` et `RELEASE_KEY_PASSWORD`. Il faut garder le même keystore d'une version à l'autre : Android refuse sinon la mise à jour.
 
 ## Confidentialité
 
-Toutes les données (profil, repas, poids) restent stockées localement sur le téléphone. Seules les descriptions, photos ou enregistrements de repas que tu soumets sont envoyés à l'API Gemini pour l'analyse.
+Toutes les données (profil, repas, poids) restent stockées localement sur le téléphone. Seules les descriptions, photos ou enregistrements de repas que tu soumets sont envoyés à l'API Gemini pour l'analyse. La clé API reste sur l'appareil et n'est envoyée qu'à Google.
 
 ## Auteur
 

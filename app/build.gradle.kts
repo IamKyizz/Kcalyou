@@ -9,8 +9,11 @@ plugins {
 }
 
 // ---------------------------------------------------------------------------
-// Lecture de la clé API Gemini depuis local.properties (jamais commitée).
-// Ligne attendue dans local.properties :  GEMINI_API_KEY=AIza...
+// local.properties (jamais commité), tout est facultatif :
+//  - GEMINI_API_KEY=...  préremplit la clé des builds DEBUG. Les builds release n'en contiennent
+//    jamais : une clé dans un APK public se récupère en quelques secondes.
+//  - RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD :
+//    keystore de signature de l'APK. Sans eux, celui de debug de cette machine est utilisé.
 // ---------------------------------------------------------------------------
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -22,12 +25,11 @@ val geminiApiKey: String = localProperties.getProperty("GEMINI_API_KEY")
     ?: System.getenv("GEMINI_API_KEY")
     ?: ""
 
-if (geminiApiKey.isBlank()) {
-    logger.warn(
-        "⚠️ GEMINI_API_KEY absente de local.properties : l'analyse IA des repas " +
-            "affichera une erreur explicite tant que la clé n'est pas renseignée."
-    )
-}
+val appVersion = "2.5.1"
+val releaseStoreFile: String? = localProperties.getProperty("RELEASE_STORE_FILE")
+
+// APK nommé Kcalyou-<version>-release.apk
+base.archivesName = "Kcalyou-$appVersion"
 
 android {
     namespace = "com.kyizz.kcalyou"
@@ -39,19 +41,36 @@ android {
         targetSdk = 36
         // À chaque mise à jour : incrémenter ces deux valeurs + ajouter la note dans WhatsNewScreen.kt
         // (une seule petite fonctionnalité → X.Y.Z, sans note de version)
-        versionCode = 8
-        versionName = "2.5"
+        versionCode = 9
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
 
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+        buildConfigField("String", "GEMINI_API_KEY", "\"\"")
+    }
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+        }
         release {
+            // Android refuse une mise à jour signée autrement que la version installée :
+            // garder le même keystore d'une version à l'autre, et en faire une copie.
+            signingConfig = signingConfigs.getByName(if (releaseStoreFile != null) "release" else "debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

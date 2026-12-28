@@ -186,6 +186,14 @@ data class AddMealUiState(
     val hasPhotoDetails: Boolean get() = photoNote.isNotBlank() || photoVoiceDurationMs > 0L
 }
 
+/** Ajout ou remplacement de la clé API Gemini. */
+data class ApiKeyUiState(
+    val isChecking: Boolean = false,
+    val error: String? = null,
+    /** Clé non vérifiable (hors ligne…) : l'utilisateur peut l'enregistrer quand même. */
+    val canForce: Boolean = false
+)
+
 /** Événements ponctuels consommés par l'UI (Snackbar). */
 sealed interface UiEvent {
     data class ShowMessage(val message: String, val isError: Boolean = false) : UiEvent

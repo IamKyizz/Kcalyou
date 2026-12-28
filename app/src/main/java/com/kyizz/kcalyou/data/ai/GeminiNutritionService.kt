@@ -1,6 +1,5 @@
 package com.kyizz.kcalyou.data.ai
 
-import com.kyizz.kcalyou.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -32,7 +31,8 @@ import kotlin.coroutines.resumeWithException
  *  - puis nettoyée / validée par [NutritionResult.parse].
  */
 class GeminiNutritionService(
-    private val apiKey: String = BuildConfig.GEMINI_API_KEY,
+    /** Lue à chaque appel : la clé peut être ajoutée ou remplacée pendant que l'app tourne. */
+    private val apiKey: () -> String,
     private val models: List<String> = MODEL_CANDIDATES,
     private val client: OkHttpClient = defaultClient()
 ) {
@@ -199,6 +199,24 @@ class GeminiNutritionService(
         )
     }
 
+    /** Teste une clé en listant les modèles : ne consomme aucun quota d'analyse. */
+    suspend fun checkKey(key: String): ApiKeyCheck {
+        val request = Request.Builder()
+            .url("$BASE_URL?pageSize=1")
+            .header("x-goog-api-key", key)
+            .build()
+        val (code, body) = try {
+            client.newCall(request).await()
+        } catch (_: IOException) {
+            return ApiKeyCheck.UNVERIFIED // hors ligne ou trop lent : la clé n'est pas en cause
+        }
+        return when {
+            code in 200..299 -> ApiKeyCheck.VALID
+            mapHttpError(code, body, "") is GeminiException.InvalidApiKey -> ApiKeyCheck.REFUSED
+            else -> ApiKeyCheck.UNVERIFIED
+        }
+    }
+
     // ------------------------------------------------------------------ Requête
 
     private fun textPart(text: String) = JSONObject().put("text", text)
@@ -279,7 +297,8 @@ class GeminiNutritionService(
         schema: JSONObject,
         parse: (String) -> T
     ): T {
-        if (apiKey.isBlank()) throw GeminiException.MissingApiKey()
+        val key = apiKey()
+        if (key.isBlank()) throw GeminiException.MissingApiKey()
         if (models.isEmpty()) throw GeminiException.ModelNotFound("aucun modèle configuré")
 
         val body = withContext(Dispatchers.Default) { buildRequestBody(parts, systemInstruction, schema) }
@@ -291,7 +310,7 @@ class GeminiNutritionService(
         var lastError: Exception? = null
         for ((index, model) in ordered.withIndex()) {
             try {
-                val text = callModel(model, body)
+                val text = callModel(model, body, key)
                 val result = withContext(Dispatchers.Default) { parse(text) }
                 preferredModel = model
                 return result
@@ -312,10 +331,10 @@ class GeminiNutritionService(
     }
 
     /** Appelle un modèle et renvoie le texte de sa réponse. */
-    private suspend fun callModel(model: String, body: String): String {
+    private suspend fun callModel(model: String, body: String, key: String): String {
         val request = Request.Builder()
             .url("$BASE_URL/$model:generateContent")
-            .header("x-goog-api-key", apiKey)
+            .header("x-goog-api-key", key)
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val call = client.newCall(request)

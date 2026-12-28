@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import com.kyizz.kcalyou.ui.ApiKeyUiState
+import com.kyizz.kcalyou.ui.apikey.ApiKeyScreen
 import com.kyizz.kcalyou.ui.components.CalorieRing
 import com.kyizz.kcalyou.ui.mascot.PierrotMascot
 import com.kyizz.kcalyou.ui.mascot.PierrotMood
@@ -47,6 +51,27 @@ class MascotRenderTest {
             val dir = File("build/previews").apply { mkdirs() }
             FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    @Test
+    fun ecran_cle_api() {
+        if (System.getProperty("kcalyou.previews") != "true") return
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            KcalyouTheme(darkTheme = true, dynamicColor = false) {
+                Surface(contentColor = MaterialTheme.colorScheme.onSurface) {
+                    ApiKeyScreen(
+                        state = ApiKeyUiState(),
+                        currentKey = "",
+                        onSave = { _, _ -> },
+                        onEdit = {},
+                        onBack = null
+                    )
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        save("cle_api")
     }
 
     @Test

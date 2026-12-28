@@ -9,12 +9,12 @@ sealed class GeminiException(message: String, cause: Throwable? = null) :
     UserFacingException(message, cause) {
 
     class MissingApiKey : GeminiException(
-        "Clé API Gemini manquante. Ajoute GEMINI_API_KEY dans local.properties puis recompile l'application."
+        "Clé API Gemini manquante. Ajoute-la dans Réglages > Clé API Gemini."
     )
 
     class InvalidApiKey(detail: String? = null) : GeminiException(
         "Clé API Gemini refusée" + (detail?.let { " ($it)" } ?: "") +
-            ". Vérifie la clé dans local.properties."
+            ". Remplace-la dans Réglages > Clé API Gemini."
     )
 
     class QuotaExceeded : GeminiException(

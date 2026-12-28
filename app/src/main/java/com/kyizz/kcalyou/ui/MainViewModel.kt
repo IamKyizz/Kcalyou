@@ -13,6 +13,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kyizz.kcalyou.KcalApp
+import com.kyizz.kcalyou.data.ai.ApiKeyCheck
+import com.kyizz.kcalyou.data.ai.ApiKeyStore
 import com.kyizz.kcalyou.data.ai.GeminiNutritionService
 import com.kyizz.kcalyou.data.ai.NutritionResult
 import com.kyizz.kcalyou.data.audio.AudioRecorderHelper
@@ -76,7 +78,8 @@ class MainViewModel(
     private val appContext: Context,
     private val dao: AppDao,
     private val gemini: GeminiNutritionService,
-    private val recorder: AudioRecorderHelper
+    private val recorder: AudioRecorderHelper,
+    private val apiKeys: ApiKeyStore
 ) : ViewModel() {
 
     // ------------------------------------------------------------------ Sources d'état
@@ -503,11 +506,46 @@ class MainViewModel(
                     java.io.File(appContext.filesDir, "meal_photos").deleteRecursively()
                 }
                 dao.wipeAll()
+                apiKeys.clear()
                 selectedDate.value = LocalDate.now()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _events.send(UiEvent.ShowMessage(e.toUserMessage(), isError = true))
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Clé API Gemini
+
+    val apiKey: StateFlow<String> = apiKeys.key
+
+    private val _apiKeyState = MutableStateFlow(ApiKeyUiState())
+    val apiKeyState: StateFlow<ApiKeyUiState> = _apiKeyState.asStateFlow()
+
+    fun resetApiKeyState() {
+        _apiKeyState.value = ApiKeyUiState()
+    }
+
+    /** Vérifie la clé auprès de Google puis l'enregistre ; [force] saute la vérification. */
+    fun saveApiKey(raw: String, force: Boolean, onSaved: () -> Unit = {}) {
+        if (_apiKeyState.value.isChecking) return
+        val key = ApiKeyStore.clean(raw)
+        viewModelScope.launch {
+            _apiKeyState.value = ApiKeyUiState(isChecking = true)
+            when (if (force) ApiKeyCheck.VALID else gemini.checkKey(key)) {
+                ApiKeyCheck.VALID -> {
+                    apiKeys.save(key)
+                    resetApiKeyState()
+                    onSaved()
+                }
+                ApiKeyCheck.REFUSED -> _apiKeyState.value = ApiKeyUiState(
+                    error = "Google refuse cette clé. Vérifie que tu l'as copiée en entier, ou crées-en une nouvelle."
+                )
+                ApiKeyCheck.UNVERIFIED -> _apiKeyState.value = ApiKeyUiState(
+                    error = "Impossible de vérifier la clé pour l'instant. Vérifie ta connexion et réessaie.",
+                    canForce = true
+                )
             }
         }
     }
@@ -1402,7 +1440,8 @@ class MainViewModel(
                     appContext = app,
                     dao = app.database.appDao(),
                     gemini = app.geminiService,
-                    recorder = AudioRecorderHelper(app)
+                    recorder = AudioRecorderHelper(app),
+                    apiKeys = app.apiKeyStore
                 )
             }
         }

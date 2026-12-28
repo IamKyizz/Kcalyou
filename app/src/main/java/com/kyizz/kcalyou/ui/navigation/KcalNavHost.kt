@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.kyizz.kcalyou.data.local.MealType
 import com.kyizz.kcalyou.ui.MainViewModel
+import com.kyizz.kcalyou.ui.apikey.ApiKeyScreen
 import com.kyizz.kcalyou.ui.dashboard.DashboardScreen
 import com.kyizz.kcalyou.ui.onboarding.QuizScreen
 import com.kyizz.kcalyou.ui.progress.ProgressScreen
@@ -37,6 +38,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val PROGRESS = "progress"
     const val WHATS_NEW = "whats_new"
+    const val API_KEY = "api_key"
 }
 
 /**
@@ -61,6 +63,21 @@ fun KcalNavHost(
         ) {
             CircularProgressIndicator()
         }
+        return
+    }
+
+    val apiKey by viewModel.apiKey.collectAsStateWithLifecycle()
+    val apiKeyState by viewModel.apiKeyState.collectAsStateWithLifecycle()
+
+    // Étape obligatoire après le quiz, ou après une mise à jour d'une version sans clé enregistrée.
+    if (apiKey.isEmpty() && !state.needsOnboarding) {
+        ApiKeyScreen(
+            state = apiKeyState,
+            currentKey = apiKey,
+            onSave = { key, force -> viewModel.saveApiKey(key, force) },
+            onEdit = viewModel::resetApiKeyState,
+            onBack = null
+        )
         return
     }
 
@@ -128,6 +145,7 @@ fun KcalNavHost(
                     settings = state.settings,
                     reminders = state.reminders,
                     expenditure = state.expenditure,
+                    apiKey = apiKey,
                     actions = SettingsActions(
                         onBack = { navController.popBackStack() },
                         onOpenProgress = { navController.navigate(Routes.PROGRESS) { launchSingleTop = true } },
@@ -142,7 +160,8 @@ fun KcalNavHost(
                         },
                         onWipeAll = viewModel::wipeAllData,
                         onOpenWhatsNew = { navController.navigate(Routes.WHATS_NEW) { launchSingleTop = true } },
-                        onSetGalleryCleanup = viewModel::setGalleryCleanup
+                        onSetGalleryCleanup = viewModel::setGalleryCleanup,
+                        onOpenApiKey = { navController.navigate(Routes.API_KEY) { launchSingleTop = true } }
                     )
                 )
             }
@@ -152,6 +171,20 @@ fun KcalNavHost(
                 viewModel.markWhatsNewSeen()
                 if (!navController.popBackStack()) navController.navigateClearingStack(Routes.DASHBOARD)
             })
+        }
+        composable(Routes.API_KEY) {
+            val close = {
+                viewModel.resetApiKeyState()
+                navController.popBackStack()
+                Unit
+            }
+            ApiKeyScreen(
+                state = apiKeyState,
+                currentKey = apiKey,
+                onSave = { key, force -> viewModel.saveApiKey(key, force, onSaved = close) },
+                onEdit = viewModel::resetApiKeyState,
+                onBack = close
+            )
         }
         composable(Routes.PROGRESS) {
             val user = state.user

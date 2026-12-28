@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.kyizz.kcalyou.BuildConfig
+import com.kyizz.kcalyou.data.ai.ApiKeyStore
 import com.kyizz.kcalyou.data.ai.GeminiNutritionService
 import com.kyizz.kcalyou.data.local.NiveauActivite
 import com.kyizz.kcalyou.data.local.Objectif
@@ -90,7 +91,8 @@ data class SettingsActions(
     val onReplayTutorial: () -> Unit,
     val onWipeAll: () -> Unit,
     val onOpenWhatsNew: () -> Unit,
-    val onSetGalleryCleanup: (Boolean) -> Unit
+    val onSetGalleryCleanup: (Boolean) -> Unit,
+    val onOpenApiKey: () -> Unit
 )
 
 private enum class ProfileDialog { PRENOM, AGE, SEXE, ACTIVITE, OBJECTIF }
@@ -102,6 +104,7 @@ fun SettingsScreen(
     settings: SettingsEntity,
     reminders: List<ReminderEntity>,
     actions: SettingsActions,
+    apiKey: String,
     expenditure: ExpenditureEstimate? = null
 ) {
     val colors = KcalTheme.colors
@@ -304,6 +307,12 @@ fun SettingsScreen(
                 )
             }
 
+            // ------------------------------------------------------------ Analyse par IA
+            SectionTitle("🔑  Analyse par IA")
+            KcalCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                SettingRow("Clé API Gemini", ApiKeyStore.masked(apiKey), onClick = actions.onOpenApiKey)
+            }
+
             // ------------------------------------------------------------ Aide & données
             SectionTitle("🧭  Aide et données")
             KcalCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -313,7 +322,7 @@ fun SettingsScreen(
                 RowDivider()
                 SettingRow(
                     "Effacer toutes mes données",
-                    "Repas, photos, activités, mesures",
+                    "Repas, photos, activités, mesures, clé API",
                     destructive = true
                 ) { showWipeConfirm = true }
             }
@@ -399,7 +408,7 @@ fun SettingsScreen(
             onDismissRequest = { showWipeConfirm = false },
             title = { Text("Tout effacer ?") },
             text = {
-                Text("Tous tes repas, photos, activités, mesures et réglages seront définitivement supprimés de ce téléphone. Cette action est irréversible.")
+                Text("Tous tes repas, photos, activités, mesures, réglages et ta clé API seront définitivement supprimés de ce téléphone. Cette action est irréversible.")
             },
             confirmButton = {
                 TextButton(onClick = {
