@@ -96,6 +96,14 @@ fun MealReviewCard(
                         MacroChip("🍞", "Gluc.", review.glucides, Modifier.weight(1f))
                         MacroChip("🥑", "Lip.", review.lipides, Modifier.weight(1f))
                     }
+                    if (review.portions != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Portions estimées : ${review.portions}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted
+                        )
+                    }
                 }
             } else {
                 Column {

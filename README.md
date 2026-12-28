@@ -8,6 +8,7 @@ Tu décris ton repas (texte, photo ou voix), l'IA estime les calories et les mac
 
 - 🍽️ **Ajout de repas par IA** : description texte, photo ou message vocal, analysés par Google Gemini. Tu vérifies et ajustes avant d'ajouter.
 - 🎯 **Objectifs personnalisés** : un quiz de départ calcule tes besoins en calories et en macros (protéines, glucides, lipides).
+- 🔬 **Dépense mesurée** : avec tes repas notés et 2 à 3 pesées par semaine, l'objectif se cale peu à peu sur ta dépense réelle.
 - 💍 **Anneaux de progression** sur le jour et sur la semaine.
 - 🏃 **Activité physique** prise en compte dans le bilan du jour.
 - ⚖️ **Suivi du poids** et écran de progression.

@@ -98,6 +98,7 @@ fun ActivitySectionCard(
                     text = when {
                         activities.isEmpty() -> "Du sport aujourd'hui ?"
                         bonusEnabled && bonusKcal > 0 -> "+${formatKcal(bonusKcal)} kcal ajoutées à ton objectif"
+                        bonusEnabled -> "Déjà compris dans ton objectif"
                         else -> "${activities.size} activité${if (activities.size > 1) "s" else ""}"
                     },
                     style = MaterialTheme.typography.labelMedium,

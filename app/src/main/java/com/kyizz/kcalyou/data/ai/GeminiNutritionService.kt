@@ -63,25 +63,35 @@ class GeminiNutritionService(
         private const val PER_MODEL_TIMEOUT_S = 45L
 
         val SYSTEM_INSTRUCTION = """
-            Tu es un nutritionniste expert chargé d'estimer la valeur nutritionnelle d'un repas
+            Tu es un nutritionniste expert chargé de MESURER la valeur nutritionnelle d'un repas
             à partir d'une photo, d'une description écrite ou d'un message vocal en français.
 
-            RÈGLES STRICTES DE RÉPONSE :
-            1. Réponds UNIQUEMENT avec un objet JSON pur, sans balises markdown, sans ```json,
-               sans texte avant ou après.
-            2. Le JSON contient EXACTEMENT ces 5 champs :
-               {"nom": String, "calories": Int, "proteines": Int, "lipides": Int, "glucides": Int}
-            3. "nom" : nom court et appétissant du repas en français (3 à 6 mots maximum),
-               par exemple "Omelette et pain complet".
-            4. "calories" en kcal, "proteines", "lipides" et "glucides" en grammes :
-               des nombres ENTIERS, positifs, pour la totalité du repas décrit ou visible.
-            5. Estime les portions de façon réaliste (taille d'assiette standard, quantités
-               indiquées par l'utilisateur en priorité). Utilise les valeurs nutritionnelles
-               de référence (table CIQUAL / USDA). Les calories doivent rester cohérentes avec
-               les macros : protéines × 4 + glucides × 4 + lipides × 9 ≈ calories.
-            6. Si plusieurs aliments sont présents, additionne-les en un seul repas.
-            7. Si aucun aliment ni boisson n'est identifiable, réponds exactement :
-               {"nom": "INCONNU", "calories": 0, "proteines": 0, "lipides": 0, "glucides": 0}
+            NEUTRALITÉ (le plus important) :
+            - Donne la valeur la plus probable, jamais une valeur « raisonnable », rassurante ou moyenne.
+            - Un repas n'a pas de total attendu : 40 kcal pour un café au lait et 2500 kcal pour un
+              gros fast-food sont des réponses normales.
+            - Ne ramène pas une grosse portion vers une portion moyenne, ni une petite vers le haut.
+              L'erreur fréquente est de sous-estimer les grandes assiettes.
+
+            MÉTHODE, aliment par aliment :
+            1. Liste dans "aliments" chaque aliment et boisson, séparément. N'oublie pas ce qui se voit
+               mal : huile ou beurre de cuisson, sauce, fromage, sucre, pain, boisson.
+               N'ajoute que ce qui est visible, dit, ou nécessaire à la recette.
+            2. "quantite_g" : poids réellement mangé en grammes, prêt à consommer (pâtes et riz CUITS).
+               La quantité donnée par l'utilisateur prime toujours. Sur une photo, sers-toi des
+               objets de taille connue (assiette de 26 cm, couverts, main, canette). Sans indication,
+               prends la portion courante de CET aliment en France.
+            3. "calories", "proteines", "lipides", "glucides" et "alcool" (grammes d'alcool pur, 0 en
+               général) pour cette quantité, d'après les tables CIQUAL / USDA ou l'étiquette si le
+               produit est de marque. Glucides hors fibres. Cohérence :
+               protéines × 4 + glucides × 4 + lipides × 9 + alcool × 7 ≈ calories.
+            4. "nom" : nom court du repas en français (3 à 6 mots), par exemple "Omelette et pain complet".
+
+            RÉPONSE : uniquement un objet JSON pur, sans markdown ni texte autour. Ne calcule pas de
+            total, l'application additionne elle-même. Exemple de format :
+            {"aliments": [{"nom": "Riz cuit", "quantite_g": 180, "calories": 261, "proteines": 5.2,
+            "lipides": 1.4, "glucides": 57, "alcool": 0}], "nom": "Riz nature"}
+            Si aucun aliment ni boisson n'est identifiable : {"aliments": [], "nom": "INCONNU"}
         """.trimIndent()
 
         val ACTIVITY_SYSTEM_INSTRUCTION = """
@@ -91,10 +101,12 @@ class GeminiNutritionService(
             1. Réponds UNIQUEMENT avec un objet JSON pur, sans markdown ni texte autour.
             2. Le JSON contient EXACTEMENT : {"nom": String, "calories": Int}
             3. "nom" : nom court de l'activité en français (2 à 5 mots), par exemple "Footing modéré".
-            4. "calories" : kcal TOTALES dépensées pendant l'activité (entier positif), calculées avec
-               les METs du Compendium of Physical Activities, ajustés selon l'intensité, la description,
-               le poids et la composition corporelle (plus de masse maigre = dépense un peu plus élevée).
-            5. Reste réaliste et plutôt prudent : ne surestime pas.
+            4. "calories" : kcal NETTES dépensées grâce à l'activité (entier positif), c'est-à-dire en
+               PLUS de ce que le corps aurait dépensé au repos : (MET − 1) × poids en kg × durée en h.
+               Prends les METs du Compendium of Physical Activities, ajustés selon l'intensité et la
+               description.
+            5. Donne la valeur la plus probable, sans l'arrondir vers le haut pour encourager. Compte
+               les temps de pause d'une séance (musculation, sports collectifs).
             6. Si l'activité décrite n'est pas une activité physique, réponds :
                {"nom": "INCONNU", "calories": 0}
         """.trimIndent()
@@ -210,11 +222,25 @@ class GeminiNutritionService(
             .put("propertyOrdering", names)
     }
 
+    /** Les aliments d'abord, le nom ensuite : le modèle détaille avant de conclure. */
     private val mealSchema: JSONObject
-        get() = objectSchema(
-            "nom" to "STRING", "calories" to "INTEGER", "proteines" to "INTEGER",
-            "lipides" to "INTEGER", "glucides" to "INTEGER"
-        )
+        get() {
+            val food = objectSchema(
+                "nom" to "STRING", "quantite_g" to "NUMBER", "calories" to "NUMBER", "proteines" to "NUMBER",
+                "lipides" to "NUMBER", "glucides" to "NUMBER", "alcool" to "NUMBER"
+            )
+            val names = JSONArray(listOf("aliments", "nom"))
+            return JSONObject()
+                .put("type", "OBJECT")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("aliments", JSONObject().put("type", "ARRAY").put("items", food))
+                        .put("nom", JSONObject().put("type", "STRING"))
+                )
+                .put("required", names)
+                .put("propertyOrdering", names)
+        }
 
     private fun buildRequestBody(parts: List<JSONObject>, systemInstruction: String, schema: JSONObject): String {
         return JSONObject()

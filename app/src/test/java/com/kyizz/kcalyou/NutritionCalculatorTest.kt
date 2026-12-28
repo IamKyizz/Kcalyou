@@ -33,9 +33,9 @@ class NutritionCalculatorTest {
         assertEquals(2720, t.tdee)          // 1755 * 1.55 = 2720.25
         assertEquals(2720, t.calories)
         assertEquals(116, t.proteines)      // modéré, maintien : 1,55 g/kg
-        assertEquals(68, t.lipides)         // 0.9 g/kg = 67.5
-        // glucides = (2720 - 116*4 - 68*9) / 4 = 411
-        assertEquals(411, t.glucides)
+        assertEquals(106, t.lipides)        // 35 % de 2720 kcal
+        // glucides = (2720 - 116*4 - 106*9) / 4 = 325,5 (48 %)
+        assertEquals(326, t.glucides)
     }
 
     @Test
@@ -45,10 +45,10 @@ class NutritionCalculatorTest {
         )
         // TDEE = 1320.25 * 1.375 = 1815.3 -> cible 1415
         assertEquals(1415, t.calories)
-        // Légèrement actif, perte : 1,6 g/kg (plafond) = 96 g et lipides 54 g, mais ensemble ils
-        // dépassent 60 % de 1415 kcal : ils sont réduits pour garder 40 % de glucides.
-        assertEquals(94, t.proteines)
-        assertEquals(53, t.lipides)
+        // Légèrement actif, perte : 1,6 g/kg = 96 g (27 %), conservés ; les lipides descendent à
+        // 33 % pour garder 40 % de glucides.
+        assertEquals(96, t.proteines)
+        assertEquals(52, t.lipides)
         assertTrue(t.glucides * 4 >= 1415 * 0.40 - 10)
     }
 
@@ -96,8 +96,8 @@ class NutritionCalculatorTest {
 
     @Test
     fun estimation_activite_met() {
-        // Course modérée : MET 9,8 × 70 kg × 0,5 h = 343 kcal
-        assertEquals(343, NutritionCalculator.estimateActivityKcal(
+        // Course modérée, repos déduit : (9,8 − 1) × 70 kg × 0,5 h = 308 kcal
+        assertEquals(308, NutritionCalculator.estimateActivityKcal(
             com.kyizz.kcalyou.data.local.SportType.COURSE,
             com.kyizz.kcalyou.data.local.Intensite.MODEREE, 30, 70.0
         ))

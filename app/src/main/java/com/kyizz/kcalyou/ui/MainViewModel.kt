@@ -33,13 +33,15 @@ import com.kyizz.kcalyou.data.local.SettingsEntity
 import com.kyizz.kcalyou.data.local.Sexe
 import com.kyizz.kcalyou.data.local.SportType
 import com.kyizz.kcalyou.data.local.UserEntity
+import com.kyizz.kcalyou.data.nutrition.DayValue
+import com.kyizz.kcalyou.data.nutrition.ExpenditureEstimate
+import com.kyizz.kcalyou.data.nutrition.ExpenditureEstimator
 import com.kyizz.kcalyou.data.nutrition.NutritionCalculator
 import com.kyizz.kcalyou.reminders.NotificationHelper
 import com.kyizz.kcalyou.reminders.ReminderScheduler
 import com.kyizz.kcalyou.ui.onboarding.QuizAnswers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 import com.kyizz.kcalyou.util.DateUtils
 import com.kyizz.kcalyou.util.Greeting
 import com.kyizz.kcalyou.util.ImageUtils
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -168,7 +171,7 @@ class MainViewModel(
         }
 
     val uiState: StateFlow<MainUiState> = combine(baseFlow, extrasFlow, historyFlow) { base, extras, history ->
-        withMascot(buildState(base, extras), extras.settings, history)
+        withMascot(buildState(base, extras, history), extras.settings, history)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -187,12 +190,9 @@ class MainViewModel(
     init {
         // Le lendemain de leur ajout, les copies de photos de galerie sont effacées.
         viewModelScope.launch {
-            // Les objectifs suivent toujours la formule en vigueur (ex. nouvelle règle des protéines
-            // en V2.1), sauf si l'utilisateur a fixé des objectifs personnalisés.
-            dao.getUser()?.let { user ->
-                val updated = NutritionCalculator.recompute(user)
-                if (updated != user) dao.upsertUser(updated)
-            }
+            // Les objectifs suivent toujours la formule en vigueur et la dépense mesurée, sauf si
+            // l'utilisateur a fixé des objectifs personnalisés.
+            refreshTargets()
             delay(1_500)
             cleanupExpiredGalleryPhotos()
         }
@@ -204,12 +204,48 @@ class MainViewModel(
                 val current = LocalDateTime.now()
                 if (current.toLocalDate() != previous.toLocalDate()) {
                     if (selectedDate.value == previous.toLocalDate()) selectedDate.value = current.toLocalDate()
+                    refreshTargets()
                     cleanupExpiredGalleryPhotos()
                 }
                 now.value = current
             }
         }
     }
+
+    private suspend fun refreshTargets() {
+        val user = dao.getUser() ?: return
+        val updated = recomputeTargets(user)
+        if (updated != user) dao.upsertUser(updated)
+    }
+
+    /** Recalcule les cibles d'un profil avec la dépense mesurée sur les dernières semaines. */
+    private suspend fun recomputeTargets(user: UserEntity): UserEntity {
+        val today = LocalDate.now()
+        val from = DateUtils.toStorage(today.minusDays(ExpenditureEstimator.WINDOW_DAYS))
+        val to = DateUtils.toStorage(today)
+        val expenditure = measureExpenditure(
+            user,
+            dao.observeMeasurements().first(),
+            dao.observeDailyTotals(from, to).first(),
+            dao.observeDailyActivityTotals(from, to).first(),
+            today
+        )
+        return NutritionCalculator.recompute(user, expenditure)
+    }
+
+    private fun measureExpenditure(
+        user: UserEntity,
+        measurements: List<BodyMeasurementEntity>,
+        totals: List<DailyTotals>,
+        activity: List<DailyActivityTotal>,
+        today: LocalDate
+    ): ExpenditureEstimate? = NutritionCalculator.measureExpenditure(
+        user = user,
+        weighIns = measurements.map { DayValue(DateUtils.fromStorage(it.dateJour), it.poidsKg) },
+        intake = totals.map { DayValue(DateUtils.fromStorage(it.dateJour), it.calories.toDouble()) },
+        sport = activity.map { DayValue(DateUtils.fromStorage(it.dateJour), it.calories.toDouble()) },
+        today = today
+    )
 
     /** Série de jours réussis (85–100 % de l'objectif du jour) et humeur de Pierrot. */
     private fun withMascot(state: MainUiState, settings: SettingsEntity, history: History): MainUiState {
@@ -221,7 +257,7 @@ class MainViewModel(
         fun success(day: LocalDate): Boolean {
             val key = DateUtils.toStorage(day)
             val kcal = totals[key] ?: return false
-            val target = user.caloriesCibles + bonusFor(activity[key] ?: 0, settings)
+            val target = user.caloriesCibles + bonusFor(activity[key] ?: 0, state.includedSportKcal, settings)
             if (kcal <= 0 || target <= 0) return false
             val p = kcal.toFloat() / target
             return p >= 0.85f && p <= 1f
@@ -251,15 +287,19 @@ class MainViewModel(
     }
 
     /** Calories sportives réellement ajoutées à l'objectif selon les réglages. */
-    private fun bonusFor(activityKcal: Int, settings: SettingsEntity): Int =
-        if (settings.bonusActivite) (activityKcal * settings.partBonusPct / 100.0).roundToInt() else 0
+    private fun bonusFor(activityKcal: Int, includedKcal: Int, settings: SettingsEntity): Int =
+        if (settings.bonusActivite) NutritionCalculator.sportBonus(activityKcal, includedKcal, settings.partBonusPct) else 0
 
-    private fun buildState(base: Base, extras: Extras): MainUiState {
+    private fun buildState(base: Base, extras: Extras, history: History): MainUiState {
         val (userLoad, date, meals, weekTotals, dateTime) = base
         val user = (userLoad as? UserLoad.Loaded)?.user
         val today = dateTime.toLocalDate()
         val activityKcal = extras.activities.sumOf { it.calories }
-        val bonus = bonusFor(activityKcal, extras.settings)
+        val expenditure = user?.let {
+            measureExpenditure(it, extras.measurements, history.totals, history.activity, today)
+        }
+        val includedSport = user?.let { NutritionCalculator.includedSportKcal(it, expenditure) } ?: 0
+        val bonus = bonusFor(activityKcal, includedSport, extras.settings)
         val activityByDay = extras.weekActivity.associate { it.dateJour to it.calories }
 
         val totals = DayTotals(
@@ -274,7 +314,7 @@ class MainViewModel(
         val week = DateUtils.weekDays(date).map { day ->
             val key = DateUtils.toStorage(day)
             val kcal = totalsByDay[key]?.calories ?: 0
-            val dayTarget = target + bonusFor(activityByDay[key] ?: 0, extras.settings)
+            val dayTarget = target + bonusFor(activityByDay[key] ?: 0, includedSport, extras.settings)
             DaySummary(
                 date = day,
                 letter = DateUtils.dayLetter(day.dayOfWeek),
@@ -304,6 +344,8 @@ class MainViewModel(
             activities = extras.activities,
             activityKcal = activityKcal,
             bonusKcal = bonus,
+            includedSportKcal = includedSport,
+            expenditure = expenditure,
             settings = extras.settings,
             reminders = extras.reminders,
             measurements = extras.measurements
@@ -412,7 +454,7 @@ class MainViewModel(
                 val user = dao.getUser() ?: return@launch
                 if (prenom.isBlank()) throw UserFacingException("Le prénom ne peut pas être vide.")
                 if (age !in NutritionCalculator.AGE_RANGE) throw UserFacingException("Âge invalide.")
-                val updated = NutritionCalculator.recompute(
+                val updated = recomputeTargets(
                     user.copy(prenom = prenom.trim(), age = age, sexe = sexe, niveauActivite = activite, objectif = objectif)
                 )
                 dao.upsertUser(updated)
@@ -445,7 +487,7 @@ class MainViewModel(
                     lipidesCibles = lipides
                 )
             } else {
-                NutritionCalculator.recompute(user.copy(ciblesPersonnalisees = false))
+                recomputeTargets(user.copy(ciblesPersonnalisees = false))
             }
             dao.upsertUser(updated)
             _events.send(UiEvent.ShowMessage(if (custom) "Objectifs personnalisés enregistrés" else "Objectifs recalculés automatiquement"))
@@ -533,7 +575,7 @@ class MainViewModel(
         val user = dao.getUser() ?: return
         val latest = dao.getLatestMeasurement() ?: return
         dao.upsertUser(
-            NutritionCalculator.recompute(
+            recomputeTargets(
                 user.copy(
                     poidsKg = latest.poidsKg,
                     tailleCm = latest.tailleCm,
@@ -1223,6 +1265,7 @@ class MainViewModel(
                     }.trim().ifBlank { null }
                 )
                 dao.insertMeal(meal)
+                NotificationHelper.dismissMealReminder(appContext, type, DateUtils.fromStorage(meal.dateJour))
                 val mediaUri = pendingGalleryMediaUri
                 if (fromGallery && settings.nettoyageGalerie && mediaUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     dao.insertGalleryCleanup(GalleryCleanupEntity(mediaUri.toString(), DateUtils.toStorage(today)))
@@ -1329,6 +1372,7 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 dao.updateMeal(meal.copy(momentRepas = type))
+                NotificationHelper.dismissMealReminder(appContext, type, DateUtils.fromStorage(meal.dateJour))
                 _events.send(UiEvent.ShowMessage("${meal.nom} déplacé vers ${type.label.lowercase()}"))
             } catch (e: CancellationException) {
                 throw e

@@ -86,17 +86,17 @@ val TutorialSteps = listOf(
     TutorialStep(
         TutorialTarget.MEALS,
         "Ajoute un repas ➕",
-        "Photo, texte ou voix : l'IA calcule les calories et les macros. Tu vérifies avant l'ajout et corriges tout d'un coup au crayon. Déjà mangé la même chose ? « Dupliquer un repas » le recopie sans l'IA."
+        "Photo, texte ou voix : l'IA pèse chaque aliment et te montre les portions qu'elle a supposées. Tu vérifies avant l'ajout et corriges tout d'un coup au crayon. Déjà mangé la même chose ? « Dupliquer un repas » le recopie sans l'IA."
     ),
     TutorialStep(
         TutorialTarget.ACTIVITY,
         "Du sport ? 🏃",
-        "Ajoute ton activité ici : l'IA estime les calories dépensées, et ton objectif du jour grandit (la partie menthe de l'anneau)."
+        "Ajoute ton activité ici : l'IA estime les calories dépensées. Ton sport habituel est déjà compris dans ton objectif : seul le surplus l'agrandit (la partie menthe de l'anneau)."
     ),
     TutorialStep(
         TutorialTarget.TOOLS,
         "Progression et réglages",
-        "⚖️ Ton poids, ta composition et ta courbe. ⚙️ Tes rappels de repas, tes objectifs et le thème de l'app."
+        "⚖️ Ton poids, ta composition et ta courbe : pèse-toi 2 à 3 fois par semaine, ton objectif s'ajustera à ta dépense réelle. ⚙️ Tes rappels de repas, tes objectifs et le thème de l'app."
     )
 )
 

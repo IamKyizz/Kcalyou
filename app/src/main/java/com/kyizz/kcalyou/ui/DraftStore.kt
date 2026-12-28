@@ -43,6 +43,7 @@ class DraftStore(context: Context) {
             .putString(KEY_R_P, draft.review?.proteines)
             .putString(KEY_R_G, draft.review?.glucides)
             .putString(KEY_R_L, draft.review?.lipides)
+            .putString(KEY_R_PORTIONS, draft.review?.portions)
             .apply()
     }
 
@@ -61,7 +62,8 @@ class DraftStore(context: Context) {
                 prefs.getString(KEY_R_KCAL, "").orEmpty(),
                 prefs.getString(KEY_R_P, "").orEmpty(),
                 prefs.getString(KEY_R_G, "").orEmpty(),
-                prefs.getString(KEY_R_L, "").orEmpty()
+                prefs.getString(KEY_R_L, "").orEmpty(),
+                prefs.getString(KEY_R_PORTIONS, null)
             )
         } else {
             null
@@ -93,5 +95,6 @@ class DraftStore(context: Context) {
         const val KEY_R_P = "r_p"
         const val KEY_R_G = "r_g"
         const val KEY_R_L = "r_l"
+        const val KEY_R_PORTIONS = "r_portions"
     }
 }

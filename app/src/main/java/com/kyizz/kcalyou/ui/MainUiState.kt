@@ -11,6 +11,7 @@ import com.kyizz.kcalyou.data.local.ReminderEntity
 import com.kyizz.kcalyou.data.local.SettingsEntity
 import com.kyizz.kcalyou.data.local.SportType
 import com.kyizz.kcalyou.data.local.UserEntity
+import com.kyizz.kcalyou.data.nutrition.ExpenditureEstimate
 import java.time.LocalDate
 
 /** Totaux consommés sur une journée. */
@@ -51,8 +52,12 @@ data class MainUiState(
     val activities: List<ActivityEntity> = emptyList(),
     /** Calories dépensées en activité (brut). */
     val activityKcal: Int = 0,
-    /** Calories ajoutées à l'objectif (selon les réglages : 0 si désactivé, sinon part choisie). */
+    /** Calories ajoutées à l'objectif : la part choisie de ce qui dépasse [includedSportKcal]. */
     val bonusKcal: Int = 0,
+    /** Sport habituel déjà compris dans l'objectif de base (kcal/jour). */
+    val includedSportKcal: Int = 0,
+    /** Dépense réelle mesurée (repas + pesées), null tant qu'il manque des données. */
+    val expenditure: ExpenditureEstimate? = null,
     // ---- Réglages, rappels, progression
     val settings: SettingsEntity = SettingsEntity(),
     val reminders: List<ReminderEntity> = ReminderEntity.defaults(),
@@ -123,7 +128,9 @@ data class MealReview(
     val calories: String,
     val proteines: String,
     val glucides: String,
-    val lipides: String
+    val lipides: String,
+    /** Portions supposées par l'IA ("Riz cuit 180 g · Poulet 130 g"), pour repérer une erreur. */
+    val portions: String? = null
 ) {
     private fun grams(v: String) = v.trim().toIntOrNull()
 
@@ -137,7 +144,7 @@ data class MealReview(
 
     companion object {
         fun from(r: com.kyizz.kcalyou.data.ai.NutritionResult) = MealReview(
-            r.nom, r.calories.toString(), r.proteines.toString(), r.glucides.toString(), r.lipides.toString()
+            r.nom, r.calories.toString(), r.proteines.toString(), r.glucides.toString(), r.lipides.toString(), r.portions
         )
 
         fun from(m: MealEntity) = MealReview(

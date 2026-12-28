@@ -39,8 +39,8 @@ android {
         targetSdk = 36
         // À chaque mise à jour : incrémenter ces deux valeurs + ajouter la note dans WhatsNewScreen.kt
         // (une seule petite fonctionnalité → X.Y.Z, sans note de version)
-        versionCode = 7
-        versionName = "2.4.1"
+        versionCode = 8
+        versionName = "2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

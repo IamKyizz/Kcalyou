@@ -14,6 +14,9 @@ import androidx.core.content.ContextCompat
 import com.kyizz.kcalyou.MainActivity
 import com.kyizz.kcalyou.R
 import com.kyizz.kcalyou.data.local.MealType
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Canal et affichage des notifications de rappel de repas. */
 object NotificationHelper {
@@ -82,6 +85,25 @@ object NotificationHelper {
             // Permission retirée entre-temps : rien à afficher.
         }
     }
+
+    /**
+     * Repas noté : retire le rappel de CE repas s'il est encore affiché, même si l'app a été ouverte
+     * sans passer par la notification. Les rappels des autres repas restent en place.
+     */
+    fun dismissMealReminder(context: Context, type: MealType, mealDay: LocalDate) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val id = NOTIFICATION_ID_BASE + type.ordinal
+        val shown = manager.activeNotifications.firstOrNull { it.id == id } ?: return
+        val shownDay = Instant.ofEpochMilli(shown.postTime).atZone(ZoneId.systemDefault()).toLocalDate()
+        if (isReminderSettled(shownDay, mealDay)) manager.cancel(id)
+    }
+
+    /**
+     * Un repas d'hier ajouté après coup ne répond pas au rappel d'aujourd'hui ; un repas du jour
+     * répond au rappel du jour et rend caduc un rappel plus ancien.
+     */
+    internal fun isReminderSettled(reminderDay: LocalDate, mealDay: LocalDate): Boolean =
+        !mealDay.isBefore(reminderDay)
 
     private const val NOTIFICATION_ID_BASE = 7300
 }

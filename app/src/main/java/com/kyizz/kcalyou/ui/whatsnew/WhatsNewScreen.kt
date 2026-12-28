@@ -53,11 +53,20 @@ import com.kyizz.kcalyou.ui.theme.KcalTheme
  * versionCode / versionName (app/build.gradle.kts), ajouter une entrée en tête de [Releases]
  * et mettre cette constante à jour : l'écran s'affichera une fois après la mise à jour.
  */
-const val WHATS_NEW_VERSION = 7
+const val WHATS_NEW_VERSION = 8
 
 private data class Feature(val emoji: String, val title: String, val description: String)
 
 private data class Release(val code: Int, val name: String, val features: List<Feature>)
+
+private val FeaturesV25 = listOf(
+    Feature("🔬", "Des estimations plus honnêtes", "L'IA pèse chaque aliment séparément au lieu de donner un total « moyen », et l'app fait l'addition. Les portions supposées s'affichent avec le résultat : si l'une est fausse, tu le vois tout de suite."),
+    Feature("🎯", "Un objectif calé sur ton corps", "Avec tes repas et 2 à 3 pesées par semaine, l'app mesure ta dépense réelle et corrige la formule petit à petit. La fiabilité de la mesure est affichée dans les réglages."),
+    Feature("🏃", "Le sport n'est plus compté deux fois", "Ton niveau d'activité contient déjà tes séances habituelles : seul le sport en plus agrandit maintenant ton objectif du jour. Et les calories d'une séance ne comptent plus celles que tu aurais brûlées au repos."),
+    Feature("🥑", "Des macros rééquilibrées", "Les lipides passent à environ 35 % des calories et les glucides redescendent, dans les repères de l'Anses. Tes objectifs sont recalculés, sauf si tu les as personnalisés."),
+    Feature("🔔", "Des rappels qui s'effacent", "Repas noté ? Son rappel disparaît, même si tu as ouvert l'app sans passer par la notification. Les autres rappels restent."),
+    Feature("💬", "${Pierrot.NAME} regarde ton assiette", "Il parle de ton dernier repas, de tes macros du jour, de ta semaine, de ton sport et de la tendance de ton poids, selon ton objectif à toi. Et il ne te demande plus de compenser après un écart.")
+)
 
 private val FeaturesV24 = listOf(
     Feature("🎅", "${Pierrot.NAME} s'habille pour les fêtes", "Bonnet de père Noël en décembre, chapeau de fête le 1er janvier, oreilles de lapin et œufs à Pâques, fleurs au printemps, serviette et parasol en été, feuilles mortes à l'automne… et quelques surprises (Chandeleur, Saint-Valentin, poisson d'avril, fête de la musique, Halloween)."),
@@ -97,6 +106,7 @@ private val FeaturesV2 = listOf(
 
 /** Historique des versions, la plus récente en premier. */
 private val Releases = listOf(
+    Release(8, "2.5", FeaturesV25),
     Release(7, "2.4.1", FeaturesV24),
     Release(5, "2.3", FeaturesV23),
     Release(4, "2.2", FeaturesV22),

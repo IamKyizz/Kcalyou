@@ -127,6 +127,7 @@ fun KcalNavHost(
                     user = user,
                     settings = state.settings,
                     reminders = state.reminders,
+                    expenditure = state.expenditure,
                     actions = SettingsActions(
                         onBack = { navController.popBackStack() },
                         onOpenProgress = { navController.navigate(Routes.PROGRESS) { launchSingleTop = true } },

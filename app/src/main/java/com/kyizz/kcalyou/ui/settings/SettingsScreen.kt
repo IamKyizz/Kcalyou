@@ -67,6 +67,8 @@ import com.kyizz.kcalyou.data.local.SettingsEntity
 import com.kyizz.kcalyou.data.local.Sexe
 import com.kyizz.kcalyou.data.local.ThemeMode
 import com.kyizz.kcalyou.data.local.UserEntity
+import com.kyizz.kcalyou.data.nutrition.ExpenditureEstimate
+import kotlin.math.roundToInt
 import com.kyizz.kcalyou.data.nutrition.NutritionCalculator
 import com.kyizz.kcalyou.reminders.NotificationHelper
 import com.kyizz.kcalyou.ui.components.KcalCard
@@ -99,7 +101,8 @@ fun SettingsScreen(
     user: UserEntity,
     settings: SettingsEntity,
     reminders: List<ReminderEntity>,
-    actions: SettingsActions
+    actions: SettingsActions,
+    expenditure: ExpenditureEstimate? = null
 ) {
     val colors = KcalTheme.colors
     val context = LocalContext.current
@@ -176,14 +179,14 @@ fun SettingsScreen(
 
             // ------------------------------------------------------------ Objectifs
             SectionTitle("🎯  Objectifs quotidiens")
-            TargetsCard(user = user, onSetTargets = actions.onSetTargets)
+            TargetsCard(user = user, expenditure = expenditure, onSetTargets = actions.onSetTargets)
 
             // ------------------------------------------------------------ Activité physique
             SectionTitle("🏃  Activité physique")
             KcalCard(contentPadding = PaddingValues(16.dp)) {
                 SwitchRow(
                     title = "Bonus sport",
-                    subtitle = "Les calories dépensées en activité s'ajoutent à ton objectif du jour.",
+                    subtitle = "Le sport qui dépasse ton activité habituelle agrandit ton objectif du jour. Le reste y est déjà compris.",
                     checked = settings.bonusActivite,
                     onCheckedChange = { checked -> actions.onUpdateSettings { it.copy(bonusActivite = checked) } }
                 )
@@ -411,14 +414,14 @@ fun SettingsScreen(
 
 /** Objectifs : calcul automatique ou valeurs personnalisées. */
 @Composable
-private fun TargetsCard(user: UserEntity, onSetTargets: (Boolean, Int, Int, Int, Int) -> Unit) {
+private fun TargetsCard(user: UserEntity, expenditure: ExpenditureEstimate?, onSetTargets: (Boolean, Int, Int, Int, Int) -> Unit) {
     val colors = KcalTheme.colors
     var custom by remember(user.ciblesPersonnalisees) { mutableStateOf(user.ciblesPersonnalisees) }
     var kcalText by remember(user) { mutableStateOf(user.caloriesCibles.toString()) }
     var protText by remember(user) { mutableStateOf(user.proteinesCibles.toString()) }
     var carbText by remember(user) { mutableStateOf(user.glucidesCibles.toString()) }
     var fatText by remember(user) { mutableStateOf(user.lipidesCibles.toString()) }
-    val auto = remember(user) { NutritionCalculator.targetsFor(user) }
+    val auto = remember(user, expenditure) { NutritionCalculator.targetsFor(user, expenditure) }
 
     KcalCard(contentPadding = PaddingValues(16.dp)) {
         Text(
@@ -494,6 +497,19 @@ private fun TargetsCard(user: UserEntity, onSetTargets: (Boolean, Int, Int, Int,
             Text(
                 "Métabolisme de base ${formatKcal(auto.bmr)} kcal · dépense ${formatKcal(auto.tdee)} kcal (" +
                     (if (auto.usesBodyComposition) "Katch-McArdle" else "Mifflin-St Jeor") + ")",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (expenditure != null) {
+                    "Dépense ajustée sur tes ${expenditure.spanDays} derniers jours de pesées et de repas " +
+                        "(mesure ${formatKcal(expenditure.measuredTdee)} kcal, " +
+                        "fiabilité ${(expenditure.confidence * 100).roundToInt()} %)."
+                } else {
+                    "Pour l'instant, c'est une formule. Note tes repas et pèse-toi 2 à 3 fois par semaine : " +
+                        "après 2 semaines, ta dépense réelle prendra peu à peu le relais."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted
             )
